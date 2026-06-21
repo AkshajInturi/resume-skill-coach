@@ -1,64 +1,69 @@
-from utils.pdf_parser import extract_text_from_pdf as parse_pdf_file
-from dotenv import load_dotenv
-# Langchain imports 
-from langchain.chat_models import init_chat_model
-from langchain.tools import tool
-from langchain.agents import create_agent
-from langgraph.checkpoint.memory import InMemorySaver
+import streamlit as st
 from langchain_core.messages import HumanMessage
+from langchain.chat_models import init_chat_model
+from langchain.agents import create_agent
 from tavily import TavilyClient
+from langgraph.checkpoint.memory import InMemorySaver
+from langchain.tools import tool
+from dotenv import load_dotenv
 import os
-
+import tempfile
+import utils.pdf_parser as parser
 
 load_dotenv()
 
-pdf_file_path = "sample_ai_engineer_resume.pdf"
-tavily_client = TavilyClient(api_key= os.getenv("TAVILY_API_KEY"))
-
-target_role = input("enter a target role : ")
-
-
-@tool("extract_text_from_pdf",description="You will have to extarct the text from the pdf and just return the content")
-def extract_text_from_pdf(pdf_file_path: str)-> str:
-    return parse_pdf_file(pdf_file_path)
-
-@tool("web_agent",description="Search the web for current skills required for a job role ")
-def web_agent(query:str)-> str:
-    result = tavily_client.search(query=query)
-    return str(result)
-
-agent_prompt = f""" you are a resume skill coaching agent, you will have to summarize the users resume and put it down in points as follows 
-1. Resume Score (out of 100)
-2. Strengths
-3. Missing Skills
-4. Top 3 Projects To Build
-5. 30 Day Roadmap
-    
-    these are the final attributes you will have to summarize and also mention them in points strictly and make it in about 100-150 words and remove all escape characters from the generated text
-    
-    use the web_agent tool when you need current market requirements
-    use the extract_text_from_pdf when you nened to extract the text from a resume
-     """
-     
-model = init_chat_model(model='gpt-5-nano',model_provider="openai")
-    
-pdf_reviewer_agent = create_agent(
-    model=model,
-    checkpointer=InMemorySaver(),
-    tools=[web_agent,extract_text_from_pdf],
-    system_prompt=agent_prompt
-)
-
-query = HumanMessage(content= f"""
-                     Review My resume ,
-                     Resume File:{pdf_file_path}
-                     Target Role : {target_role}""")
 config = {'configurable':{'thread_id':1}}
-review_response = pdf_reviewer_agent.invoke(
-    {
-        "messages":[query]
-    },
-    config,
+
+st.title("RESUME Reviewer")
+target_role = st.selectbox(
+    "Select a target role",[
+        "Ai Engineer",
+        "ML engineer",
+        "Data Scientist",
+        "Data Engineer",
+        "Software Engineer"
+    ]
 )
 
-print(review_response['messages'][-1].content)
+uploaded_file = st.file_uploader(
+    "Upload your resume",
+    type=["pdf"]
+)
+
+if uploaded_file:
+    st.success("Resume uploaded succesfully")
+    
+    with tempfile.NamedTemporaryFile(
+        delete=False,
+        suffix=".pdf"
+    ) as temp_file:
+        temp_file.write(
+            uploaded_file.read()
+        )
+        
+        temp_path = temp_file.name
+    resume_text = parser.extract_text_from_pdf(temp_path)
+    
+    model = init_chat_model(
+    model='gpt-5-nano',
+    model_provider="openai")
+    
+    # Code if you do not want to stream it
+    # model_resp = model.invoke(f"""Summarize the resume text : {resume_text} and compare it with hwo well it does againt the target role : {target_role} 
+    #                           You must return the following parameters back
+    #                           1.Resume score : score/100
+    #                           2.Strengths
+    #                           3.Missing Skills""")
+    
+    model_prompt = f"""Summarize the resume text : {resume_text} and compare it with hwo well it does againt the target role : {target_role} 
+                              You must return the following parameters back
+                              1.Resume score : score/100
+                              2.Strengths
+                              3.Missing Skills"""
+    
+    placeholder = st.empty()
+    full_response = ""
+    for chunk in model.stream(model_prompt):
+        if chunk.content:
+            full_response+=chunk.content
+            placeholder.markdown(full_response)
