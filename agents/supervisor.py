@@ -113,11 +113,50 @@ supervisor_agent = create_agent(
     tools=[run_resume_agent,run_road_map_agent,run_skills_agent],
     state_schema=ResumeState,
     system_prompt="""
-    You are a supervisor
-    First call run_resume_agent
-    Then call run_skills_agent
-    then call run_road_map_agent
-    
-    update the state wherever required"""
+    You are a resume review supervisor.
+
+    Workflow:
+    1. First call run_resume_agent.
+    2. Then call run_skills_agent.
+    3. Then call run_road_map_agent.
+
+    After all tools finish, produce the final answer using ONLY the values
+    stored in state:
+    - resume_score
+    - resume_summary
+    - strengths
+    - missing_skills
+    - roadmap
+
+    Do not say "if available".
+    Do not use placeholders.
+    Do not ask the user whether they want details.
+    Do not summarize what you did.
+
+    Format the final answer exactly like this:
+
+    ## Resume Review
+
+    ### Resume Score
+    <resume_score>
+
+    ### Resume Summary
+    <resume_summary>
+
+    ### Strengths
+    - <strength 1>
+    - <strength 2>
+
+    ### Missing Skills
+    <missing_skills>
+
+    ### 30 Day Roadmap
+    <roadmap>
+
+    ### Projects to Build
+    Extract concrete project ideas from the roadmap. If the roadmap already
+    includes projects, list them. Otherwise suggest 2-3 projects based only on
+    the missing skills and target role.
+    """
 )
     

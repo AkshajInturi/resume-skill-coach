@@ -50,7 +50,27 @@ if uploaded_file:
         final_response = supervisor_agent.invoke({
             "resume_text":resume_text,
             "target_role":target_role,
-            "messages":[HumanMessage(content="""Analyze the resume and update the state as required""")],
+            "messages":[HumanMessage(content="""
+            Analyze the resume for the selected target role.
+
+            Run the full workflow:
+            1. Resume analysis
+            2. Missing skills analysis
+            3. 30 day roadmap generation
+
+            After updating the state, return the final structured resume review
+            directly to the user in this exact order:
+            1. Resume Score
+            2. Resume Summary
+            3. Strengths
+            4. Missing Skills
+            5. 30 Day Roadmap
+            6. Projects to Build
+
+            Do not say the state was updated.
+            Do not ask what the user wants to see next.
+            Do not use placeholders.
+            """)],
         },
         config = CONFIG)
         
